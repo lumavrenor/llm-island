@@ -58,8 +58,8 @@ HEAL_GREEN = color.rgb(0.55, 1.0, 0.65)     # 癒し（weapons.GEM_GLOW とそ�
 # 攻撃の弾の色（弾, 尾, 撃った瞬間, 当たった火花, 外れた火花）
 BOLT_WARRIOR = (color.rgb(0.8, 0.97, 1), (0.35, 0.8, 1), color.rgb(0.6, 0.95, 1),
                 color.rgb(1, 0.95, 0.6), color.rgb(0.5, 0.6, 0.8))
-BOLT_RAIDER = (color.rgb(0.35, 0.05, 0.4), (0.55, 0.0, 0.25), color.rgb(0.8, 0.1, 0.3),
-               color.rgb(1, 0.2, 0.25), color.rgb(0.3, 0.1, 0.35))
+BOLT_RAIDER = (color.rgb(0.3, 0.03, 0.05), (0.6, 0.02, 0.08), color.rgb(0.9, 0.12, 0.15),
+               color.rgb(1, 0.2, 0.2), color.rgb(0.3, 0.12, 0.14))
 
 
 def setup_japanese_font():
@@ -293,7 +293,7 @@ class Flow:
 
 
 class AttackFx:
-    """攻撃の弾と火花。戦士の超能力（水色の弾 → 悪）と、悪の反撃（黒紫の弾 → 戦士）の両方に使う。
+    """攻撃の弾と火花。戦士の超能力（水色の弾 → 悪）と、悪の反撃（赤黒い弾 → 戦士）の両方に使う。
     当たれば弾けて相手が光り（dst.flash()）、外れれば相手の脇へそれて散る。burst() は火花だけ（悪の爪・フリーズ・癒し）"""
 
     FLY_SEC = 0.35

@@ -10,7 +10,7 @@ NPC（島の住人）
     どこからでも ──(HP 0)──▶ frozen ──(ヒーラーに癒される)──▶ idle
 
 ■ HP・心・状態異常（2026-10-13 に電力から置き換え）
-    hp      … 0〜[npc] max_hp。減るのはヤミゴーストの攻撃だけ（World.damage() を通す）。0 で状態異常 freeze
+    hp      … 0〜[npc] max_hp。減るのは悪の魔物の攻撃だけ（World.damage() を通す）。0 で状態異常 freeze
     heart   … 心 0〜[npc] max_heart。攻撃・ノイズ・目の前のフリーズで減り、solace・励ましで回復する
     status  … 状態異常の辞書 {名前: 始まった世界の時刻}。名前は lang の status のキー
         freeze … HP 0 で動けない。ヒーラーの癒しだけが解く（HP 100% で目覚める）

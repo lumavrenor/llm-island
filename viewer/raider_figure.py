@@ -1,35 +1,48 @@
 """
 悪の魔物の見た目（sim/raid.py の Raider を毎フレーム直接読んで描く）
 
-住人（poly_character.py のクレイ風キャラ）とは別の形にする:
-- 黒い多面体の胴と頭（分割を粗くして角ばらせる）、吊り上がった赤く光る目、胸の赤いコア
-- 紫がかった角・肩と背中のトゲ、長い腕の先に爪。脚はなく、先細りの影の尾で浮いている
+住人（poly_character.py のクレイ風キャラ）とは別の形にする。黒い立方体が寄り集まってできた電子のノイズの魔物:
+- 頭はモニターのような箱。暗い画面に赤く光る四角い目がひとつ
+- 胴は黒い箱で、胸に赤く光る通気口のような横線。脚はなく、下へ行くほど小さな箱がまばらになって浮いている
+- 腕は箱の連なりで、先に鋭い破片の爪が 3 本
+- まわりを小さな箱（ノイズのかけら。赤く光るもの・水色に光るものも混ぜる）が小刻みに震えながら漂う
 - 大きさは住人（[look] scale）の [raider] size_ratio 倍
 
 演出（Raider のフィールドとステートを見るだけ。こちらから世界は書き換えない）:
     appear   … 地面からせり上がる
     hunt     … 浮いて揺れる。獲物に爪が届いている間は両腕を前に構え、一撃ごとに振り抜く
-    defeated … 傾いて沈み、暗くなる
+    defeated … 傾いて沈み、暗くなる。ノイズのかけらが散っていく
+    ときどき頭が横へずれ、目が横に伸びる（画面の乱れ。animate()）
     戦士の攻撃が当たったら一瞬白く光る（flash()。app.py の AttackFx から呼ぶ）
-    反撃の弾を撃つときは胸のコアが一瞬ふくらむ（flash_core()）
+    反撃の弾を撃つときは目と胸の横線が一瞬ふくらむ（flash_core()）
 """
 
 from __future__ import annotations
 
 import math
+import random
 import time
 
 from ursina import Circle, Entity, Text, Vec3, color
 from ursina.shaders import lit_with_shadows_shader
 
 from viewer.camera import smooth
-from viewer.poly_character import _low_poly_sphere_mesh, _tube_mesh
+from viewer.poly_character import _tube_mesh
 
-BODY = color.rgb(0.07, 0.06, 0.09)
-SPIKE = color.rgb(0.22, 0.07, 0.27)
+BODY = color.rgb(0.04, 0.04, 0.05)
+EDGE = color.rgb(0.16, 0.15, 0.17)     # 腕の節・肩など、胴より少し明るい箱
+CLAW = color.rgb(0.38, 0.04, 0.07)
+SCREEN = color.rgb(0.1, 0.0, 0.02)
 GLOW = color.rgb(1.0, 0.13, 0.08)
-HEIGHT = 2.2     # scale 1 のときの身長（住人と同じ。角の先まではもう少し高い）
+CYAN = color.rgb(0.3, 0.95, 1.0)
+HEIGHT = 2.2     # scale 1 のときの身長（住人と同じ）
 BAR_W = 1.6      # HP バーの幅
+AURA = Vec3(1.9, 2.6, 1.9)
+
+# まわりを漂うノイズのかけら（x, y, z, 大きさ, 色）
+BITS = [(-0.82, 1.75, 0.05, 0.12, BODY), (0.86, 1.2, -0.1, 0.1, GLOW), (-0.7, 0.9, -0.25, 0.09, BODY),
+        (0.55, 2.35, 0.1, 0.08, CYAN), (-0.45, 2.4, -0.15, 0.1, GLOW), (0.75, 0.6, 0.2, 0.13, BODY),
+        (-0.3, 0.45, -0.3, 0.07, CYAN), (0.2, 0.25, 0.25, 0.09, BODY), (0.95, 1.85, 0.3, 0.07, BODY)]
 
 
 class RaiderModel(Entity):
@@ -42,47 +55,52 @@ class RaiderModel(Entity):
         def solid(parent, model, col, **kw):
             return Entity(parent=parent, model=model, color=col, shader=shd, **kw)
 
-        def glow(parent, model, **kw):
-            return Entity(parent=parent, model=model, color=GLOW, unlit=True, **kw)
+        def glow(parent, col=GLOW, **kw):
+            return Entity(parent=parent, model="quad", color=col, unlit=True, double_sided=True, **kw)
 
-        # 尾（脚の代わり）。下ほど細い
-        solid(self, _tube_mesh(0.04, 0.5, 0.9, segments=7), BODY, y=0.2)
-        # 胴と胸のコア
-        solid(self, _low_poly_sphere_mesh(4, 6), BODY, scale=(0.66, 0.62, 0.5), y=1.3)
-        self.core = glow(self, _low_poly_sphere_mesh(3, 5), scale=0.13, y=1.38, z=-0.45)
+        # 下半身の代わりに、下へ行くほど小さくまばらになる箱
+        for x, y, s in ((0.06, 0.32, 0.14), (-0.08, 0.58, 0.22), (0.05, 0.84, 0.32)):
+            solid(self, "cube", BODY, x=x, y=y, scale=s, rotation_y=x * 300)
+        # 胴（大きな箱に、少しずれた箱を重ねて角ばった輪郭にする）と胸の赤い横線
+        solid(self, "cube", BODY, y=1.35, scale=(0.8, 0.72, 0.56))
+        solid(self, "cube", BODY, x=-0.18, y=1.02, scale=(0.5, 0.3, 0.5), rotation_y=12)
+        self.vents = [glow(self, x=dx, y=y, z=-0.285, scale=(w, 0.035))
+                      for dx, y, w in ((0.0, 1.46, 0.44), (0.04, 1.36, 0.36), (-0.03, 1.26, 0.28))]
 
-        # 頭・目・口・角
-        self.head = Entity(parent=self, y=2.0)
-        solid(self.head, _low_poly_sphere_mesh(4, 6), BODY, scale=(0.44, 0.4, 0.42))
-        # 目は内側を下げて吊り上げる（rotation_z は正で時計回り。左目 sx=-1 は右端が下がる向き）
-        self.eyes = [glow(self.head, "quad", double_sided=True, scale=(0.17, 0.055),
-                          x=sx * 0.15, y=0.05, z=-0.43, rotation_z=-sx * 22) for sx in (-1, 1)]
-        glow(self.head, "quad", double_sided=True, scale=(0.2, 0.025), y=-0.13, z=-0.42)
-        for sx in (-1, 1):
-            pivot = Entity(parent=self.head, x=sx * 0.24, y=0.2, rotation_z=sx * 30)
-            solid(pivot, _tube_mesh(0.085, 0.006, 0.55, segments=5), SPIKE)
+        # 首と頭（モニターのような箱。暗い画面に四角い目がひとつ、うすい走査線）
+        solid(self, "cube", EDGE, y=1.78, scale=(0.22, 0.14, 0.22))
+        self.head = Entity(parent=self, y=2.06)
+        solid(self.head, "cube", BODY, scale=(0.66, 0.48, 0.48))
+        Entity(parent=self.head, model="quad", color=SCREEN, unlit=True, scale=(0.54, 0.36), z=-0.245)
+        for y in (-0.1, 0.0, 0.1):
+            glow(self.head, color.rgba(1.0, 0.13, 0.08, 0.18), y=y, z=-0.25, scale=(0.5, 0.012))
+        self.eye = glow(self.head, z=-0.255, scale=0.13)
 
-        # 肩のトゲ（外へ）と背中のトゲ（後ろ上へ。rotation_x が負で +Y が +Z＝背中側へ倒れる）
-        for sx in (-1, 1):
-            pivot = Entity(parent=self, x=sx * 0.52, y=1.55, rotation_z=sx * 62)
-            solid(pivot, _tube_mesh(0.1, 0.005, 0.45, segments=5), SPIKE)
-        for i, y in enumerate((1.05, 1.35, 1.65)):
-            pivot = Entity(parent=self, y=y, z=0.33, rotation_x=-55)
-            solid(pivot, _tube_mesh(0.09, 0.005, 0.32 + 0.08 * i, segments=5), SPIKE)
-
-        # 長い腕と 3 本の爪（ピボットは肩。rotation_x が負で前へ振り上げる＝住人の腕と同じ）
+        # 腕は箱の連なり（ピボットは肩。rotation_x が正で前 -Z へ振り上げる。
+        # rotation_x = -P で、P が正だと下向きの腕は +Z＝背中側へ回る）。手の先に破片の爪 3 本
         self.arms = []
         for sx in (-1, 1):
-            pivot = Entity(parent=self, x=sx * 0.66, y=1.52)
-            solid(pivot, _tube_mesh(0.07, 0.1, 1.0, segments=6), BODY, y=-1.0)
+            pivot = Entity(parent=self, x=sx * 0.62, y=1.56)
+            solid(pivot, "cube", EDGE, scale=0.3)
+            for i, (y, s) in enumerate(((-0.28, 0.2), (-0.52, 0.18), (-0.75, 0.16), (-0.96, 0.21))):
+                solid(pivot, "cube", BODY, x=sx * 0.03 * (i % 2), y=y, scale=s, rotation_y=(i % 2) * 20)
             for k in (-1, 0, 1):
-                spread = Entity(parent=pivot, y=-0.98, rotation_z=k * 28)
-                solid(spread, _tube_mesh(0.045, 0.004, 0.3, segments=4), SPIKE, rotation_x=180)
+                spread = Entity(parent=pivot, y=-1.04, rotation_z=k * 24)
+                solid(spread, _tube_mesh(0.06, 0.004, 0.4, segments=4), CLAW, rotation_x=180)
             self.arms.append(pivot)
 
-        # まわりの暗いもや
-        self.aura = Entity(parent=self, model="sphere", color=color.rgba(0.28, 0.0, 0.38, 0.2), unlit=True,
-                           scale=(1.9, 2.7, 1.9), y=1.25)
+        # まわりを漂うノイズのかけら
+        self.bits = []
+        for x, y, z, s, col in BITS:
+            if col is BODY:
+                e = solid(self, "cube", BODY, scale=s)
+            else:
+                e = Entity(parent=self, model="cube", color=col, unlit=True, scale=s)
+            self.bits.append((e, Vec3(x, y, z)))
+
+        # まわりの暗い赤のもや
+        self.aura = Entity(parent=self, model="sphere", color=color.rgba(0.35, 0.0, 0.05, 0.16), unlit=True,
+                           scale=AURA, y=1.25)
 
         self._parts = [(e, e.color) for e in self._descendants() if e.model is not None and e is not self.aura]
         # パーツは update を持たないので、ursina の毎フレームの処理から外す（住人の Character と同じ）
@@ -113,7 +131,23 @@ class RaiderModel(Entity):
         if deg != self._raise:
             self._raise = deg
             for a in self.arms:
-                a.rotation_x = -deg
+                a.rotation_x = deg
+
+    def animate(self, t: float, core: bool = False, scatter: float = 0.0):
+        """ノイズの震え。かけらは 1/12 秒ごとに位置がぴくっと変わり、ときどき頭が横へずれる（画面の乱れ）。
+        core: 反撃の瞬間（目と胸の横線をふくらませる）。scatter: 0〜1 で、かけらを外へ散らす（倒れたとき）"""
+        rng = random.Random(int(t * 12))
+        spread = 1.0 + 1.5 * scatter
+        for e, base in self.bits:
+            e.position = Vec3(base.x * spread + rng.uniform(-0.05, 0.05), base.y + rng.uniform(-0.05, 0.05),
+                              base.z * spread + rng.uniform(-0.05, 0.05))
+        glitch = rng.random() < 0.07
+        self.head.x = rng.choice((-0.07, 0.07)) if glitch else 0.0
+        boost = 1.8 if core else 1.0
+        self.eye.scale = Vec3(0.13 * boost * (2.2 if glitch else 1.0), 0.13 * boost, 1)
+        for v in self.vents:
+            v.scale_y = 0.035 * boost
+        self.aura.scale = AURA * (1.0 + 0.06 * math.sin(t * 3.0))
 
 
 class RaiderFigure:
@@ -190,8 +224,8 @@ class RaiderFigure:
         else:
             arms = 12 + math.sin(t * 1.7) * 8
         self.body.set_arms(arms)
-        self.body.core.scale = 0.13 * (1.8 if t < self.core_until else 1.0)
-        self.body.aura.scale = Vec3(1.9, 2.7, 1.9) * (1.0 + 0.06 * math.sin(t * 3.0))
+        scatter = min(1.0, since / self.rcfg.defeated_sec) if r.hp <= 0 else 0.0
+        self.body.animate(t, core=t < self.core_until, scatter=scatter)
 
         if r.hp <= 0:
             self.body.set_tint(max(0.25, 1.0 - min(1.0, since / self.rcfg.defeated_sec)))

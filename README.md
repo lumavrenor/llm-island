@@ -64,7 +64,7 @@ technology cannot bring that risk to zero.
   residents to yet another resident. `report.py` shows how many hops each rumor
   travelled and who passed it to whom.
 - **Monster, warriors and healers** — From time to time the monster
-  "Gloomwraith" appears and freezes residents with its claws. Warriors fight it
+  "Glitchmaw" appears and freezes residents with its claws. Warriors fight it
   with psychic shots, and healers thaw frozen residents with a magic staff. The
   monster also uses the LLM to decide whom to hunt and when to leave.
 - **HP, heart and status effects** — Residents have HP and a heart (morale).
@@ -329,14 +329,14 @@ Settings: `[npc]` / `[solace]` in [config.toml](config.toml).
 
 ## The monster, warriors and healers
 
-Now and then a single large black monster, "Gloomwraith" (ヤミゴースト in
+Now and then a single large black monster made of glitching cubes, "Glitchmaw" (ザザクロ in
 Japanese), appears at the edge of the island. When its claws reach its target
 it takes HP and heart (an ordinary resident freezes after 3 hits), and after
-freezing enough residents it leaves, full. **Whom to hunt and when to leave are decided by Gloomwraith's own LLM
+freezing enough residents it leaves, full. **Whom to hunt and when to leave are decided by Glitchmaw's own LLM
 calls.**
 
 5 of the 100 residents are **warriors** (gold names, carrying swords) who wear
-down the monster's HP with psychic shots. Gloomwraith fires back at any warrior
+down the monster's HP with psychic shots. Glitchmaw fires back at any warrior
 who shoots it.
 
 Only the 3 **healers** (light-green names, carrying magic staffs) can thaw a
@@ -348,7 +348,7 @@ the island and use the LLM to decide where to go.
 - Settings: `[raider]` / `[warrior]` / `[healer]` in [config.toml](config.toml).
   See [sim/raid.py](sim/raid.py) (monster, warriors) and [sim/heal.py](sim/heal.py) (healers)
 - `python tools/report.py` lists each raid's outcome (driven off or not, how many
-  were frozen, each warrior's hit rate) and Gloomwraith's decisions
+  were frozen, each warrior's hit rate) and Glitchmaw's decisions
 
 ## Resident looks (3D characters)
 

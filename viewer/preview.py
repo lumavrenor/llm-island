@@ -179,6 +179,7 @@ def main():
         if raider is not None:
             raider.y = 0.25 + math.sin(t * 2.2) * 0.1
             raider.set_arms(70 if mode["talk"] else 12)
+            raider.animate(t, core=mode["action"])
         if args.seconds and t - started > args.seconds:
             if args.shot:
                 from panda3d.core import Filename

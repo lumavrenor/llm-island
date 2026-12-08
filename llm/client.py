@@ -192,8 +192,14 @@ _ENGINE_NAMES = {"sglang": "SGLang", "vllm": "vLLM", "llamacpp": "llama.cpp", "l
 
 
 def _model_basename(path: str) -> str:
-    """"/path/to/Qwen3.8-27B-NVFP4" や "Qwen/Qwen3-8B" → 最後の部分だけ"""
-    return path.rstrip("/").replace("\\", "/").split("/")[-1] or path
+    """"/path/to/Qwen3.8-27B-NVFP4" や "Qwen/Qwen3-8B" → 最後の部分だけ。
+    Hugging Face のキャッシュ（.../models--org--name/snapshots/<hash>）なら name を返す
+    （最後の部分はハッシュなので使えない。リポジトリ名に "--" は使えない決まり）"""
+    parts = [p for p in path.replace("\\", "/").split("/") if p]
+    for p in reversed(parts):
+        if p.startswith("models--"):
+            return p.split("--")[-1]
+    return parts[-1] if parts else path
 
 
 class LLMClient:
